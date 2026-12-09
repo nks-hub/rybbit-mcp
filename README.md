@@ -211,6 +211,12 @@ All analytics tools support these optional parameters:
 
 `minute`, `five_minutes`, `ten_minutes`, `fifteen_minutes`, `hour`, `day`, `week`, `month`, `year`
 
+## Glama listing
+
+[nks-hub/rybbit-mcp on Glama](https://glama.ai/mcp/servers/nks-hub/rybbit-mcp) lists the server's tools and shows its quality score, so you can check what it offers before installing it.
+
+[![nks-hub/rybbit-mcp MCP server](https://glama.ai/mcp/servers/nks-hub/rybbit-mcp/badges/score.svg)](https://glama.ai/mcp/servers/nks-hub/rybbit-mcp)
+
 ## Related projects
 
 - [Rybbit Analytics](https://github.com/rybbit-io/rybbit)
@@ -251,6 +257,7 @@ Contributions are welcome! For major changes, please open an issue first.
 
 - 📧 **Email:** dev@nks-hub.cz
 - 🐛 **Bug reports:** [GitHub Issues](https://github.com/nks-hub/rybbit-mcp/issues)
+- ⭐ **Stars:** if you use Rybbit MCP, a star on GitHub helps other people find it.
 - 📖 **MCP Protocol:** [modelcontextprotocol.io](https://modelcontextprotocol.io/)
 
 ## License
