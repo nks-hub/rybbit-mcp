@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nks-hub/rybbit-mcp",
+  "description": "Query Rybbit Analytics stats, sessions, users, events, errors, funnels and goals.",
+  "repository": {
+    "url": "https://github.com/nks-hub/rybbit-mcp",
+    "source": "github"
+  },
+  "version": "0.9.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@nks-hub/rybbit-mcp",
+      "version": "0.9.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "RYBBIT_URL",
+          "description": "Base URL of your Rybbit instance",
+          "isRequired": true,
+          "isSecret": false
+        },
+        {
+          "name": "RYBBIT_API_KEY",
+          "description": "Rybbit API key. Required unless RYBBIT_EMAIL and RYBBIT_PASSWORD are set.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "RYBBIT_EMAIL",
+          "description": "Account email for session login, used when RYBBIT_API_KEY is not set",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "RYBBIT_PASSWORD",
+          "description": "Account password for session login, used when RYBBIT_API_KEY is not set",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
