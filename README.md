@@ -272,7 +272,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 ## Star history
 
-[![Star History Chart](https://api.star-history.com/svg?repos=nks-hub/rybbit-mcp&type=Date)](https://www.star-history.com/#nks-hub/rybbit-mcp&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=nks-hub/rybbit-mcp&type=Date)](https://www.star-history.com/?repos=nks-hub%2Frybbit-mcp&type=date)
 
 ---
 
