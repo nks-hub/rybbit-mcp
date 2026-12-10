@@ -266,6 +266,8 @@ Contributions are welcome! For major changes, please open an issue first.
 - ⭐ **Stars:** if you use Rybbit MCP, a star on GitHub helps other people find it.
 - 📖 **MCP Protocol:** [modelcontextprotocol.io](https://modelcontextprotocol.io/)
 
+[![GitHub stars](https://img.shields.io/github/stars/nks-hub/rybbit-mcp?style=social)](https://github.com/nks-hub/rybbit-mcp/stargazers)
+
 ## License
 
 MIT License — see [LICENSE](LICENSE) for details.
