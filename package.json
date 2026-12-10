@@ -1,6 +1,7 @@
 {
   "name": "@nks-hub/rybbit-mcp",
-  "version": "0.9.1",
+  "version": "0.9.2",
+  "mcpName": "io.github.nks-hub/rybbit-mcp",
   "description": "MCP server for Rybbit Analytics - query statistics, errors, users, sessions, funnels, goals, and performance metrics via Claude Code",
   "type": "module",
   "main": "build/server.js",
