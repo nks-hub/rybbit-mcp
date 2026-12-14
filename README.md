@@ -1,5 +1,7 @@
 # @nks-hub/rybbit-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nks-hub-rybbit-mcp-2ac7a7b4/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nks-hub-rybbit-mcp-2ac7a7b4)
+
 [![Build Status](https://github.com/nks-hub/rybbit-mcp/actions/workflows/build.yml/badge.svg)](https://github.com/nks-hub/rybbit-mcp/actions)
 [![npm version](https://img.shields.io/npm/v/@nks-hub/rybbit-mcp.svg)](https://www.npmjs.com/package/@nks-hub/rybbit-mcp)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
