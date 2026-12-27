@@ -102,6 +102,23 @@ Once the server is configured, Claude Code can answer questions such as:
 
 Both require `RYBBIT_URL` pointing to your Rybbit instance.
 
+## HTTP mode
+
+The server talks over stdio unless `MCP_TRANSPORT=http` is set. In HTTP mode every caller uses the Rybbit account of the server, including the tools that delete sites, so the server listens on `127.0.0.1` and other machines need a token. It needs Node.js 20 or newer. One process serves one MCP session: a second client gets 400 until the process restarts.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MCP_HTTP_HOST` | `127.0.0.1` | Address to listen on. Any address other than loopback requires `MCP_HTTP_TOKEN` |
+| `MCP_HTTP_PORT` | `3000` | Port |
+| `MCP_HTTP_PATH` | `/mcp` | Endpoint path |
+| `MCP_HTTP_TOKEN` | none | At least 16 characters, for example from `openssl rand -hex 32`. Clients send it as `Authorization: Bearer <token>`. An empty value is a startup error |
+| `MCP_HTTP_ALLOWED_HOSTS` | none | Comma-separated host names accepted in addition to `localhost`. Requires `MCP_HTTP_TOKEN` |
+| `MCP_HTTP_ALLOWED_ORIGINS` | none | Comma-separated `Origin` values to accept. Requests with any other `Origin` get 403. The server sends no CORS headers |
+
+Behind a reverse proxy, set `MCP_HTTP_TOKEN` even when the server listens on `127.0.0.1`: the proxy makes remote callers look local. Add the public name to `MCP_HTTP_ALLOWED_HOSTS` if the proxy passes the original `Host` on. Use HTTPS on the proxy, because the token travels in a header.
+
+Up to version 0.9.2 the HTTP mode listened on every address and asked for no token. A deployment that relies on this has to set `MCP_HTTP_HOST` and `MCP_HTTP_TOKEN` after the update. Stdio needs no change.
+
 ## Tools (43)
 
 ### Configuration and site management
