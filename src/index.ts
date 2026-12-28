@@ -4,7 +4,7 @@
  *
  * Transports:
  *   stdio (default) — for local Claude Desktop / Claude Code use
- *   http            — Streamable HTTP for remote hosting (gateway / ChatGPT)
+ *   http            — Streamable HTTP for clients that send a bearer token (no OAuth)
  *
  * Environment:
  *   RYBBIT_URL              required
@@ -18,54 +18,47 @@
  *   MCP_HTTP_ALLOWED_HOSTS    extra Host names, comma-separated
  *   MCP_HTTP_ALLOWED_ORIGINS  Origins of web clients, comma-separated (default: none)
  *   MCP_HTTP_PATH           default: /mcp
- *   MCP_STATELESS           1 to disable session IDs
+ *   MCP_STATELESS           1 to serve every request on its own, without session IDs
  */
 
-import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createRybbitServer, RYBBIT_SERVER_NAME } from "./server.js";
-import { getAuthConfig } from "./auth.js";
-import { createHttpServer, readHttpSettings } from "./http.js";
+import { type AuthConfig, getAuthConfig } from "./auth.js";
+import { RybbitClient } from "./client.js";
+import { createHttpServer, readHttpSettings, sessionHandler, statelessHandler, urlHost } from "./http.js";
 
-async function runStdio(server: McpServer): Promise<void> {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+async function runStdio(config: AuthConfig): Promise<void> {
+  await createRybbitServer(config).connect(new StdioServerTransport());
   console.error(`${RYBBIT_SERVER_NAME} running on stdio`);
 }
 
-async function runHttp(server: McpServer): Promise<void> {
+function runHttp(config: AuthConfig): void {
   const settings = readHttpSettings(process.env);
-  const stateless = process.env.MCP_STATELESS === "1";
+  const client = new RybbitClient(config);
+  const newServer = () => createRybbitServer(config, client);
 
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: stateless ? undefined : () => randomUUID(),
-  });
-  await server.connect(transport);
-
-  const httpServer = createHttpServer(settings, (req, res) => transport.handleRequest(req, res));
+  const handler = process.env.MCP_STATELESS === "1" ? statelessHandler(newServer) : sessionHandler(newServer);
+  const httpServer = createHttpServer(settings, handler);
   httpServer.listen(settings.port, settings.host, () => {
     const { port } = httpServer.address() as AddressInfo;
     console.error(
-      `${RYBBIT_SERVER_NAME} running on http://${settings.host}:${port}${settings.path}` +
-        (settings.token ? " (bearer token required)" : " (this machine only)")
+      `${RYBBIT_SERVER_NAME} running on http://${urlHost(settings.host)}:${port}${settings.path}` +
+        (settings.token ? " (bearer token required)" : " (no token)")
     );
   });
 }
 
 async function main(): Promise<void> {
   const config = getAuthConfig();
-  const server = createRybbitServer(config);
 
   const transport = (process.env.MCP_TRANSPORT ?? "stdio").toLowerCase();
   switch (transport) {
     case "stdio":
-      await runStdio(server);
+      await runStdio(config);
       break;
     case "http":
-      await runHttp(server);
+      runHttp(config);
       break;
     default:
       console.error(`Unknown MCP_TRANSPORT='${transport}', expected stdio|http`);

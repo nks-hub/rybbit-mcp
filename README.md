@@ -1,13 +1,12 @@
 # @nks-hub/rybbit-mcp
 
-[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nks-hub-rybbit-mcp-2ac7a7b4/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nks-hub-rybbit-mcp-2ac7a7b4)
-
 [![Build Status](https://github.com/nks-hub/rybbit-mcp/actions/workflows/build.yml/badge.svg)](https://github.com/nks-hub/rybbit-mcp/actions)
 [![npm version](https://img.shields.io/npm/v/@nks-hub/rybbit-mcp.svg)](https://www.npmjs.com/package/@nks-hub/rybbit-mcp)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-3178c6.svg)](https://www.typescriptlang.org/)
 [![MCP SDK](https://img.shields.io/badge/MCP_SDK-1.27+-8b5cf6.svg)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nks-hub-rybbit-mcp-2ac7a7b4/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nks-hub-rybbit-mcp-2ac7a7b4)
 
 > MCP server for [Rybbit Analytics](https://github.com/rybbit-io/rybbit). Claude Code and other MCP clients use it to query statistics, errors, users, sessions, funnels, goals and performance metrics.
 
@@ -104,20 +103,40 @@ Both require `RYBBIT_URL` pointing to your Rybbit instance.
 
 ## HTTP mode
 
-The server talks over stdio unless `MCP_TRANSPORT=http` is set. In HTTP mode every caller uses the Rybbit account of the server, including the tools that delete sites, so the server listens on `127.0.0.1` and other machines need a token. It needs Node.js 20 or newer. One process serves one MCP session: a second client gets 400 until the process restarts.
+The server talks over stdio unless `MCP_TRANSPORT=http` is set. In HTTP mode every caller uses the Rybbit account of the server, including the tools that delete sites, so the server listens on `127.0.0.1` and other machines need a token. It needs Node.js 20 or newer. A process keeps up to 100 MCP sessions; one more closes the least recently used session, and its client has to initialize again.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MCP_HTTP_HOST` | `127.0.0.1` | Address to listen on. Any address other than loopback requires `MCP_HTTP_TOKEN` |
 | `MCP_HTTP_PORT` | `3000` | Port |
-| `MCP_HTTP_PATH` | `/mcp` | Endpoint path |
+| `MCP_HTTP_PATH` | `/mcp` | Endpoint path, starting with `/`. `/healthz` is taken by the health check |
 | `MCP_HTTP_TOKEN` | none | At least 16 characters, for example from `openssl rand -hex 32`. Clients send it as `Authorization: Bearer <token>`. An empty value is a startup error |
-| `MCP_HTTP_ALLOWED_HOSTS` | none | Comma-separated host names accepted in addition to `localhost`. Requires `MCP_HTTP_TOKEN` |
-| `MCP_HTTP_ALLOWED_ORIGINS` | none | Comma-separated `Origin` values to accept. Requests with any other `Origin` get 403. The server sends no CORS headers |
+| `MCP_HTTP_ALLOWED_HOSTS` | none | Comma-separated `Host` names to accept besides `localhost` and `MCP_HTTP_HOST`. Requires `MCP_HTTP_TOKEN`. Without this list, a server on a loopback address accepts only local names and a server on any other address accepts every name |
+| `MCP_HTTP_ALLOWED_ORIGINS` | none | Comma-separated `Origin` values to accept, including those of browser extensions (`chrome-extension://<id>`). Requests with any other `Origin` get 403. A public `http(s)` origin requires `MCP_HTTP_TOKEN` |
+| `MCP_STATELESS` | none | `1` serves every request on its own, without session IDs |
 
-Behind a reverse proxy, set `MCP_HTTP_TOKEN` even when the server listens on `127.0.0.1`: the proxy makes remote callers look local. Add the public name to `MCP_HTTP_ALLOWED_HOSTS` if the proxy passes the original `Host` on. Use HTTPS on the proxy, because the token travels in a header.
+Without a proxy the token travels over plain HTTP, so use that only on a network you trust.
 
-Up to version 0.9.2 the HTTP mode listened on every address and asked for no token. A deployment that relies on this has to set `MCP_HTTP_HOST` and `MCP_HTTP_TOKEN` after the update. Stdio needs no change.
+### Behind a reverse proxy
+
+- Set `MCP_HTTP_TOKEN` even when the server listens on `127.0.0.1`: the proxy makes remote callers look local. Without a token the server refuses requests that carry `X-Forwarded-For` or `Forwarded`, but it cannot recognise a proxy that adds neither.
+- Add the public name to `MCP_HTTP_ALLOWED_HOSTS` if the proxy passes the original `Host` on.
+- Use HTTPS on the proxy.
+- The token uses the `Authorization` header. A proxy with its own login in that header (HTTP Basic) has to replace it with `Bearer <token>`.
+- The server sends no CORS headers. For a web page on another origin, the proxy has to add them and answer the `OPTIONS` requests itself.
+
+The server has no OAuth, so a client that offers only OAuth or no authentication cannot send the token.
+
+### Updating
+
+From 0.9.3: a server without a token that is behind a proxy now answers 403. Set `MCP_HTTP_TOKEN`.
+
+From 0.8.1 to 0.9.2: these versions listened on every address and asked for no token. After the update:
+
+- a server for other machines needs `MCP_HTTP_HOST` and `MCP_HTTP_TOKEN`
+- a server behind a proxy needs `MCP_HTTP_TOKEN`, and `MCP_HTTP_ALLOWED_HOSTS` if the proxy passes the original `Host` on
+
+Stdio needs no change.
 
 ## Tools (43)
 

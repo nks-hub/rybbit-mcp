@@ -33,9 +33,8 @@ export const RYBBIT_INSTRUCTIONS =
   "For large datasets, use page/limit pagination. " +
   "Workflow: list_sites → get_overview → drill into metrics/sessions/users/events/errors as needed.";
 
-export function createRybbitServer(config: AuthConfig): McpServer {
-  const client = new RybbitClient(config);
-
+/** Servers that share a client also share its login session. */
+export function createRybbitServer(config: AuthConfig, client = new RybbitClient(config)): McpServer {
   const server = new McpServer(
     { name: RYBBIT_SERVER_NAME, version: RYBBIT_SERVER_VERSION },
     { instructions: RYBBIT_INSTRUCTIONS }
