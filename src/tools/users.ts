@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { FilterParam, QueryParams, RybbitClient, pageRows } from "../client.js";
+import { FilterParam, QueryParams, RybbitClient, pageRows, apiPath, scanSessions } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { analyticsInputSchema, limitSchema, paginationSchema, siteIdSchema } from "../schemas.js";
 
@@ -14,10 +14,6 @@ interface SessionRow {
   browser?: string;
   device_type?: string;
   [key: string]: unknown;
-}
-
-interface SessionsApiResponse {
-  data: SessionRow[];
 }
 
 interface AggregatedUser {
@@ -119,36 +115,24 @@ async function fetchUsersByDuration(
     pastMinutesStart?: number;
     pastMinutesEnd?: number;
     sortOrder?: string;
+    search?: string;
+    searchField?: string;
     page: number;
     limit: number;
   }
-): Promise<{ data: AggregatedUser[]; totalCount: number }> {
-  // Fetch sessions in batches to aggregate duration per user
-  const allSessions: SessionRow[] = [];
-  let page = 1;
-  const batchSize = 200;
-  const maxSessions = 2000;
-
-  while (allSessions.length < maxSessions) {
-    const params = client.buildAnalyticsParams({
+): Promise<{ data: AggregatedUser[]; totalCount: number; note?: string }> {
+  const { rows, note } = await scanSessions(client, siteId, {
+    ...client.buildAnalyticsParams({
       startDate: args.startDate,
       endDate: args.endDate,
       timeZone: args.timeZone,
       filters: args.filters,
       pastMinutesStart: args.pastMinutesStart,
       pastMinutesEnd: args.pastMinutesEnd,
-      page,
-      limit: batchSize,
-    });
-    params.identified_only = "true";
-
-    const batch = await client.get<SessionsApiResponse>(`/sites/${siteId}/sessions`, params);
-    const rows = batch?.data ?? (Array.isArray(batch) ? batch : []);
-    if (rows.length === 0) break;
-    allSessions.push(...(rows as SessionRow[]));
-    if (rows.length < batchSize) break;
-    page++;
-  }
+    }),
+    identified_only: "true",
+  });
+  const allSessions = rows as SessionRow[];
 
   // Aggregate duration per identified user
   const userMap = new Map<string, AggregatedUser>();
@@ -174,13 +158,24 @@ async function fetchUsersByDuration(
     }
   }
 
-  const sorted = [...userMap.values()].sort((a, b) =>
+  // The sessions endpoint has no user search, so the one of /users is repeated here.
+  const wanted = args.search?.toLowerCase();
+  const field = args.searchField ?? "username";
+  const matching = [...userMap.values()].filter(
+    (user) =>
+      !wanted ||
+      (field === "user_id" ? [user.identified_user_id, user.user_id] : [user.traits?.[field]]).some((value) =>
+        String(value ?? "").toLowerCase().includes(wanted)
+      )
+  );
+
+  const sorted = matching.sort((a, b) =>
     args.sortOrder === "asc"
       ? a.total_duration - b.total_duration
       : b.total_duration - a.total_duration
   );
 
-  return pageRows(sorted, args.page, args.limit);
+  return { ...pageRows(sorted, args.page, args.limit), note };
 }
 
 export function registerUsersTools(server: McpServer, client: RybbitClient): void {
@@ -236,6 +231,8 @@ export function registerUsersTools(server: McpServer, client: RybbitClient): voi
             pastMinutesStart: args.pastMinutesStart,
             pastMinutesEnd: args.pastMinutesEnd,
             sortOrder: args.sortOrder,
+            search: args.search,
+            searchField: args.searchField,
             page: args.page,
             limit: args.limit,
           });
@@ -258,7 +255,7 @@ export function registerUsersTools(server: McpServer, client: RybbitClient): voi
         if (args.identifiedOnly) params.identified_only = "true";
         if (args.sortBy) params.sort_by = args.sortBy;
         if (args.sortOrder) params.sort_order = args.sortOrder;
-        const data = await client.get(`/sites/${args.siteId}/users`, params);
+        const data = await client.get(apiPath`/sites/${args.siteId}/users`, params);
 
         const wrapped = Array.isArray(data)
           ? { data }
@@ -302,7 +299,7 @@ export function registerUsersTools(server: McpServer, client: RybbitClient): voi
     async (args) => {
       try {
         const raw = await client.get<{ data?: Record<string, unknown> }>(
-          `/sites/${args.siteId}/users/${args.userId}`
+          apiPath`/sites/${args.siteId}/users/${args.userId}`
         );
         // Top level, so an oversized linked_devices list can be shortened on its own.
         return jsonResult(raw?.data ?? raw);
@@ -375,7 +372,7 @@ export function registerUsersTools(server: McpServer, client: RybbitClient): voi
           let resolvedValue = args.value;
           if (args.key && args.value) {
             const valuesData = await client.get<{ values: { value: string }[] }>(
-              `/sites/${args.siteId}/user-traits/values`,
+              apiPath`/sites/${args.siteId}/user-traits/values`,
               { key: args.key, limit: 1000 }
             );
             const match = valuesData.values?.find(
@@ -387,12 +384,12 @@ export function registerUsersTools(server: McpServer, client: RybbitClient): voi
           if (args.key !== undefined) params.key = args.key;
           if (resolvedValue !== undefined) params.value = resolvedValue;
           params.limit = args.limit;
-          data = await client.get(`/sites/${args.siteId}/user-traits/users`, params);
+          data = await client.get(apiPath`/sites/${args.siteId}/user-traits/users`, params);
         } else if (resolvedMode === "values" && args.key !== undefined) {
           const params: Record<string, string | number> = { key: args.key, limit: args.limit };
-          data = await client.get(`/sites/${args.siteId}/user-traits/values`, params);
+          data = await client.get(apiPath`/sites/${args.siteId}/user-traits/values`, params);
         } else {
-          data = await client.get(`/sites/${args.siteId}/user-traits/keys`);
+          data = await client.get(apiPath`/sites/${args.siteId}/user-traits/keys`);
         }
         const wrapped = (data && typeof data === "object" && !Array.isArray(data))
           ? (data as Record<string, unknown>)
@@ -444,7 +441,7 @@ export function registerUsersTools(server: McpServer, client: RybbitClient): voi
         // Fetch event names endpoint — it already returns counts per event_name,
         // and the user_id filter will scope it to this user.
         const params = client.buildAnalyticsParams(safeArgs);
-        const data = await client.get(`/sites/${args.siteId}/events/names`, params);
+        const data = await client.get(apiPath`/sites/${args.siteId}/events/names`, params);
 
         const wrapped = Array.isArray(data) ? { data } : (data as Record<string, unknown>);
 
@@ -504,7 +501,7 @@ export function registerUsersTools(server: McpServer, client: RybbitClient): voi
         };
 
         const data = await client.get(
-          `/sites/${siteId}/users/session-count`,
+          apiPath`/sites/${siteId}/users/session-count`,
           params
         );
 

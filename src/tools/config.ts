@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, unwrapRows } from "../client.js";
+import { RybbitClient, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { analyticsInputSchema, paginationSchema, siteIdSchema } from "../schemas.js";
 
@@ -260,7 +260,7 @@ export function registerConfigTools(
         const isMobile = type === "mobile" || type === "app";
         const resolvedType = isMobile ? "mobile" : type === "web" ? "web" : undefined;
         const data = await client.post<Site>(
-          `/organizations/${organizationId}/sites`,
+          apiPath`/organizations/${organizationId}/sites`,
           {
             domain,
             name: name || domain,
@@ -273,7 +273,7 @@ export function registerConfigTools(
         // For mobile sites, ensure blockBots is disabled via config update
         if (isMobile && data.id) {
           try {
-            await client.put(`/sites/${data.id}/config`, { blockBots: false });
+            await client.put(apiPath`/sites/${data.id}/config`, { blockBots: false });
           } catch {
             // Best-effort, create already set it
           }
@@ -308,6 +308,8 @@ export function registerConfigTools(
       inputSchema: {
         domain: z
           .string()
+          .trim()
+          .min(1)
           .describe(
             "Domain to search for (e.g. 'example.com'). Partial match supported."
           ),
@@ -326,15 +328,14 @@ export function registerConfigTools(
     },
     async ({ domain }) => {
       try {
-        const orgs = await client.get<Organization[]>("/organizations");
+        const orgs = unwrapRows(await client.get("/organizations")).rows as unknown as Organization[];
+        const wanted = domain.toLowerCase();
         const matches: { siteId: string; domain: string; name: string; organization: string }[] = [];
 
         for (const org of orgs) {
           for (const site of org.sites ?? []) {
-            if (
-              site.domain.toLowerCase().includes(domain.toLowerCase()) ||
-              domain.toLowerCase().includes(site.domain.toLowerCase())
-            ) {
+            const known = site.domain?.toLowerCase();
+            if (known && (known.includes(wanted) || wanted.includes(known))) {
               matches.push({
                 siteId: site.id,
                 domain: site.domain,
@@ -480,7 +481,7 @@ export function registerConfigTools(
         }
 
         const data = await client.put<{ success: boolean; config: Record<string, unknown> }>(
-          `/sites/${siteId}/config`,
+          apiPath`/sites/${siteId}/config`,
           body
         );
 
@@ -519,7 +520,7 @@ export function registerConfigTools(
     async ({ siteId }) => {
       try {
         const data = await client.delete<{ success: boolean }>(
-          `/sites/${siteId}`
+          apiPath`/sites/${siteId}`
         );
 
         const result = {
@@ -562,7 +563,7 @@ export function registerConfigTools(
     async ({ siteId }) => {
       try {
         const data = await client.get<{ hasData: boolean }>(
-          `/sites/${siteId}/has-data`
+          apiPath`/sites/${siteId}/has-data`
         );
         return jsonResult(data);
       } catch (err) {
@@ -602,7 +603,7 @@ export function registerConfigTools(
         const { siteId, ...rest } = args;
         // page and limit go through as is; with a page the server also reports totalCount.
         const params = client.buildAnalyticsParams(rest);
-        const data = await client.get(`/sites/${siteId}/page-titles`, params);
+        const data = await client.get(apiPath`/sites/${siteId}/page-titles`, params);
         const { rows, totalCount } = unwrapRows(data);
         return jsonResult({ data: rows, ...(totalCount !== undefined ? { totalCount } : {}) });
       } catch (err) {

@@ -3,6 +3,8 @@
  * Supports API key (Bearer token) or email+password (better-auth session cookie).
  */
 
+import { REQUEST_TIMEOUT_MS } from "./constants.js";
+
 export interface AuthConfig {
   baseUrl: string;
   apiKey?: string;
@@ -65,6 +67,7 @@ async function loginWithCredentials(config: AuthConfig): Promise<string | null> 
     },
     body: JSON.stringify({ email: config.email, password: config.password }),
     redirect: "manual",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
   if (!res.ok) {

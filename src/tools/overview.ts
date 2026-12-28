@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, pageRows, unwrapRows } from "../client.js";
+import { RybbitClient, pageRows, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { analyticsInputSchema, bucketSchema, paginationSchema, siteIdSchema } from "../schemas.js";
 
@@ -86,7 +86,7 @@ export function registerOverviewTools(
         // Backend returns either a bare number (old) or `{ count: N }` (new).
         // Normalize to a number so structuredContent matches outputSchema.
         const raw = await client.get<unknown>(
-          `/sites/${args.siteId}/live-user-count`
+          apiPath`/sites/${args.siteId}/live-user-count`
         );
         let count = 0;
         if (typeof raw === "number") {
@@ -145,7 +145,7 @@ export function registerOverviewTools(
         });
 
         const raw = await client.get<{ data?: Record<string, unknown> }>(
-          `/sites/${args.siteId}/overview`,
+          apiPath`/sites/${args.siteId}/overview`,
           params
         );
 
@@ -195,7 +195,7 @@ export function registerOverviewTools(
         });
 
         const data = await client.get<TimeseriesDataPoint[]>(
-          `/sites/${args.siteId}/overview/time-series`,
+          apiPath`/sites/${args.siteId}/overview/time-series`,
           params
         );
 
@@ -242,7 +242,7 @@ export function registerOverviewTools(
         const params = client.buildAnalyticsParams(rest);
 
         const data = await client.get(
-          `/sites/${args.siteId}/sessions/locations`,
+          apiPath`/sites/${args.siteId}/sessions/locations`,
           params
         );
 

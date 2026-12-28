@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { FilterParam, QueryParams, RybbitClient, pageRows, unwrapRows } from "../client.js";
+import { FilterParam, QueryParams, RybbitClient, pageRows, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { analyticsInputSchema, bucketSchema, limitSchema, paginationSchema } from "../schemas.js";
 
@@ -188,7 +188,7 @@ async function scanEvents(
     if (cursor?.oldestCursor) params.before_cursor = cursor.oldestCursor;
     else if (cursor?.oldestTimestamp) params.before_timestamp = cursor.oldestTimestamp;
 
-    const page = await client.get<EventsApiResponse>(`/sites/${siteId}/events`, params);
+    const page = await client.get<EventsApiResponse>(apiPath`/sites/${siteId}/events`, params);
     const next = page?.cursor;
     // A server that ignores the cursor parameter returns the same page again.
     if (
@@ -258,7 +258,7 @@ export function registerEventsTools(server: McpServer, client: RybbitClient): vo
         if (beforeTimestamp) params.before_timestamp = beforeTimestamp;
         if (afterTimestamp) params.since_timestamp = afterTimestamp;
 
-        const data = await client.get<EventsApiResponse>(`/sites/${args.siteId}/events`, params);
+        const data = await client.get<EventsApiResponse>(apiPath`/sites/${args.siteId}/events`, params);
 
         let rows = data?.data ?? [];
         if (eventName) rows = rows.filter((e) => e.event_name === eventName);
@@ -393,7 +393,9 @@ export function registerEventsTools(server: McpServer, client: RybbitClient): vo
         for (const row of filtered) {
           const keyParts = args.groupBy.map((dim) => resolveKey(row, dim));
           const compositeKey = keyParts.join("|");
-          let bucket = buckets.get(compositeKey);
+          // A value may contain "|", so the joined key is only a label.
+          const bucketId = JSON.stringify(keyParts);
+          let bucket = buckets.get(bucketId);
           if (!bucket) {
             const extras: Record<string, unknown> = {};
             args.groupBy.forEach((dim, i) => (extras[dim] = keyParts[i]));
@@ -403,7 +405,7 @@ export function registerEventsTools(server: McpServer, client: RybbitClient): vo
               sessions: new Set(),
               extras,
             };
-            buckets.set(compositeKey, bucket);
+            buckets.set(bucketId, bucket);
           }
           bucket.count++;
           const sid = (row as { session_id?: string }).session_id;
@@ -600,7 +602,7 @@ export function registerEventsTools(server: McpServer, client: RybbitClient): vo
     async (args) => {
       try {
         const params = client.buildAnalyticsParams(args);
-        const data = await client.get(`/sites/${args.siteId}/events/names`, params);
+        const data = await client.get(apiPath`/sites/${args.siteId}/events/names`, params);
         const wrapped = Array.isArray(data) ? { data } : (data as Record<string, unknown>);
         return jsonResult(wrapped);
       } catch (err) {
@@ -636,7 +638,7 @@ export function registerEventsTools(server: McpServer, client: RybbitClient): vo
         const { page, limit, ...rest } = args;
         const params = client.buildAnalyticsParams(rest);
         params.event_name = args.eventName;
-        const data = await client.get(`/sites/${args.siteId}/events/properties`, params);
+        const data = await client.get(apiPath`/sites/${args.siteId}/events/properties`, params);
         // The endpoint returns every key/value pair and has no limit parameter.
         const rows = unwrapRows(data).rows.sort((a, b) => Number(b.count) - Number(a.count));
         return jsonResult(pageRows(rows, page, limit));
@@ -670,7 +672,7 @@ export function registerEventsTools(server: McpServer, client: RybbitClient): vo
     async (args) => {
       try {
         const params = client.buildAnalyticsParams(args);
-        const data = await client.get(`/sites/${args.siteId}/events/time-series`, params);
+        const data = await client.get(apiPath`/sites/${args.siteId}/events/time-series`, params);
         const wrapped = Array.isArray(data) ? { data } : (data as Record<string, unknown>);
         return jsonResult(wrapped);
       } catch (err) {
@@ -705,7 +707,7 @@ export function registerEventsTools(server: McpServer, client: RybbitClient): vo
       try {
         const { page, limit, ...rest } = args;
         const params = client.buildAnalyticsParams(rest);
-        const data = await client.get(`/sites/${args.siteId}/events/outbound`, params);
+        const data = await client.get(apiPath`/sites/${args.siteId}/events/outbound`, params);
         // The endpoint returns up to 1000 links and has no limit parameter.
         const rows = unwrapRows(data).rows.sort((a, b) => Number(b.count) - Number(a.count));
         return jsonResult(pageRows(rows, page, limit));

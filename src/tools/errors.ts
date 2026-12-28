@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, unwrapRows } from "../client.js";
+import { RybbitClient, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { analyticsInputSchema, paginationSchema } from "../schemas.js";
 
@@ -110,7 +110,7 @@ export function registerErrorsTools(
             };
           }
           params.errorMessage = errorMessage;
-          return rowsResult(await client.get(`/sites/${siteId}/errors/time-series`, params));
+          return rowsResult(await client.get(apiPath`/sites/${siteId}/errors/time-series`, params));
         }
 
         if (type === "events") {
@@ -121,10 +121,10 @@ export function registerErrorsTools(
             };
           }
           params.errorMessage = errorMessage;
-          return rowsResult(await client.get(`/sites/${siteId}/errors/events`, params));
+          return rowsResult(await client.get(apiPath`/sites/${siteId}/errors/events`, params));
         }
 
-        return rowsResult(await client.get(`/sites/${siteId}/errors/names`, params));
+        return rowsResult(await client.get(apiPath`/sites/${siteId}/errors/names`, params));
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         return {

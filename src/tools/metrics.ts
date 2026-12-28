@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, unwrapRows } from "../client.js";
+import { RybbitClient, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import {
   analyticsInputSchema,
@@ -89,7 +89,7 @@ export function registerMetricsTools(
         params.parameter = parameter;
 
         const data = await client.get<unknown>(
-          `/sites/${siteId}/metric`,
+          apiPath`/sites/${siteId}/metric`,
           params
         );
 
@@ -143,7 +143,7 @@ export function registerMetricsTools(
         const params = client.buildAnalyticsParams(rest);
 
         const data = await client.get<unknown>(
-          `/sites/${siteId}/retention`,
+          apiPath`/sites/${siteId}/retention`,
           params
         );
 

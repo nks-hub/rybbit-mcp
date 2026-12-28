@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, pageRows, unwrapRows } from "../client.js";
+import { RybbitClient, pageRows, unwrapRows, apiPath, scanSessions } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import {
   analyticsInputSchema,
@@ -121,40 +121,19 @@ export function registerSessionsTools(
         if (minDuration !== undefined) params.min_duration = String(minDuration);
 
         if (ip) {
-          // IP filtering: fetch multiple pages and filter client-side
-          const allSessions: Record<string, unknown>[] = [];
-          let fetchPage = 1;
-          const batchSize = 200;
-          const maxSessions = 2000;
-          const ipLower = ip.toLowerCase();
-
-          while (allSessions.length < maxSessions) {
-            const batchParams = { ...params, page: String(fetchPage), limit: String(batchSize) };
-            const batch = await client.get<{ data: Record<string, unknown>[] }>(
-              `/sites/${siteId}/sessions`,
-              batchParams
-            );
-            const rows = batch?.data ?? (Array.isArray(batch) ? batch : []);
-            if (rows.length === 0) break;
-
-            for (const s of rows) {
-              const sessionIp = String(s.ip || "");
-              if (sessionIp && sessionIp.toLowerCase().includes(ipLower)) {
-                allSessions.push(s);
-              }
-            }
-            if (rows.length < batchSize) break;
-            fetchPage++;
-          }
+          const scan = await scanSessions(client, siteId, params);
+          const wanted = ip.toLowerCase();
+          const matching = scan.rows.filter((row) => String(row.ip ?? "").toLowerCase().includes(wanted));
 
           return jsonResult({
-            ...pageRows(allSessions, page, limit),
+            ...pageRows(matching, page, limit),
             filteredBy: `ip=${ip}`,
-            scannedPages: fetchPage,
+            scannedPages: scan.pages,
+            note: scan.note,
           });
         }
 
-        const data = await client.get<unknown>(`/sites/${siteId}/sessions`, params);
+        const data = await client.get<unknown>(apiPath`/sites/${siteId}/sessions`, params);
 
         return jsonResult({ data: unwrapRows(data).rows });
       } catch (err) {
@@ -196,7 +175,7 @@ export function registerSessionsTools(
         const { siteId, sessionId, limit, offset } = args;
 
         const raw = await client.get<{ data?: Record<string, unknown> }>(
-          `/sites/${siteId}/sessions/${sessionId}`,
+          apiPath`/sites/${siteId}/sessions/${sessionId}`,
           { limit, offset }
         );
 

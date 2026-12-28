@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, unwrapRows } from "../client.js";
+import { RybbitClient, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { analyticsInputSchema, bucketSchema, paginationSchema } from "../schemas.js";
 
@@ -102,7 +102,7 @@ export function registerPerformanceTools(
           params.page = page;
           params.limit = limit;
           const data = await client.get<unknown>(
-            `/sites/${siteId}/performance/by-dimension`,
+            apiPath`/sites/${siteId}/performance/by-dimension`,
             params
           );
           const { rows, totalCount } = unwrapRows(data);
@@ -111,7 +111,7 @@ export function registerPerformanceTools(
         }
 
         const raw = await client.get<{ data?: Record<string, unknown> }>(
-          `/sites/${siteId}/performance/overview`,
+          apiPath`/sites/${siteId}/performance/overview`,
           params
         );
         // v2.6 nests the percentiles under `data`; null means no samples in range
@@ -169,7 +169,7 @@ export function registerPerformanceTools(
         const params = client.buildAnalyticsParams({ ...rest, bucket });
 
         const data = await client.get<unknown>(
-          `/sites/${siteId}/performance/time-series`,
+          apiPath`/sites/${siteId}/performance/time-series`,
           params
         );
         const { rows, totalCount } = unwrapRows(data);

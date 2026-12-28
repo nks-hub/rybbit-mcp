@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, unwrapRows } from "../client.js";
+import { RybbitClient, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { filterSchema, paginationSchema, siteIdSchema } from "../schemas.js";
 
@@ -99,7 +99,7 @@ export function registerGoalsTools(
         params.page_size = limit;
 
         const data = await client.get<{ meta?: { total?: number } }>(
-          `/sites/${siteId}/goals`,
+          apiPath`/sites/${siteId}/goals`,
           params
         );
         return jsonResult({ data: unwrapRows(data).rows, totalCount: data?.meta?.total });
@@ -184,7 +184,7 @@ export function registerGoalsTools(
         const params = client.buildAnalyticsParams(rest);
 
         const data = await client.get(
-          `/sites/${siteId}/goals/${goalId}/sessions`,
+          apiPath`/sites/${siteId}/goals/${goalId}/sessions`,
           params
         );
         const wrapped = Array.isArray(data) ? { data } : (data as Record<string, unknown>);
@@ -263,7 +263,7 @@ export function registerGoalsTools(
           config: Record<string, unknown>;
         };
 
-        const data = await client.post(`/sites/${siteId}/goals`, body);
+        const data = await client.post(apiPath`/sites/${siteId}/goals`, body);
         const wrapped = (data && typeof data === "object" && !Array.isArray(data))
           ? (data as Record<string, unknown>)
           : { data };
@@ -312,12 +312,11 @@ export function registerGoalsTools(
           config: Record<string, unknown>;
         };
 
-        // Server expects siteId+goalId in body too (numeric)
-        const numericSiteId = parseInt(siteId, 10);
-        const data = await client.put(`/sites/${siteId}/goals/${goalId}`, {
+        // Servers before the REST paths validate numeric IDs in the body; later ones ignore them.
+        const data = await client.put(apiPath`/sites/${siteId}/goals/${goalId}`, {
           ...body,
           goalId,
-          siteId: numericSiteId,
+          ...(/^\d+$/.test(siteId) && { siteId: Number(siteId) }),
         });
         const wrapped = (data && typeof data === "object" && !Array.isArray(data))
           ? (data as Record<string, unknown>)
@@ -357,7 +356,7 @@ export function registerGoalsTools(
     async (args) => {
       try {
         const { siteId, goalId } = args as { siteId: string; goalId: number };
-        const data = await client.delete(`/sites/${siteId}/goals/${goalId}`);
+        const data = await client.delete(apiPath`/sites/${siteId}/goals/${goalId}`);
         const wrapped = (data && typeof data === "object" && !Array.isArray(data))
           ? (data as Record<string, unknown>)
           : { success: true };

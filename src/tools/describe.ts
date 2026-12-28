@@ -205,7 +205,7 @@ export function registerDescribeTools(server: McpServer): void {
         },
         async (args) => {
             const { parameter } = args;
-            const dim = DIMENSIONS[parameter];
+            const dim = Object.hasOwn(DIMENSIONS, parameter) ? DIMENSIONS[parameter] : undefined;
             if (dim) return jsonResult(dim);
 
             const urlParam = /^url_param:(.+)$/.exec(parameter)?.[1];

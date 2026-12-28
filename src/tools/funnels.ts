@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, unwrapRows } from "../client.js";
+import { RybbitClient, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { analyticsInputSchema, filterSchema, paginationSchema, siteIdSchema } from "../schemas.js";
 
@@ -101,7 +101,7 @@ export function registerFunnelsTools(
         const { siteId } = args as { siteId: string };
 
         const data = await client.get<FunnelDefinition[]>(
-          `/sites/${siteId}/funnels`
+          apiPath`/sites/${siteId}/funnels`
         );
         const { rows, totalCount } = unwrapRows(data);
         const wrapped = { data: rows, ...(totalCount !== undefined ? { totalCount } : {}) };
@@ -194,7 +194,7 @@ export function registerFunnelsTools(
         const params = client.buildAnalyticsParams(rest);
 
         const data = await client.post<unknown>(
-          `/sites/${siteId}/funnels/analyze`,
+          apiPath`/sites/${siteId}/funnels/analyze`,
           { steps },
           params
         );
@@ -301,7 +301,7 @@ export function registerFunnelsTools(
         params.mode = mode;
 
         const data = await client.post(
-          `/sites/${siteId}/funnels/${stepNumber}/sessions`,
+          apiPath`/sites/${siteId}/funnels/${stepNumber}/sessions`,
           { steps },
           params
         );
@@ -364,7 +364,7 @@ export function registerFunnelsTools(
           reportId?: number;
         };
 
-        const data = await client.post(`/sites/${siteId}/funnels`, body);
+        const data = await client.post(apiPath`/sites/${siteId}/funnels`, body);
         const wrapped = (data && typeof data === "object" && !Array.isArray(data))
           ? (data as Record<string, unknown>)
           : { data };
@@ -405,7 +405,7 @@ export function registerFunnelsTools(
     async (args) => {
       try {
         const { siteId, funnelId } = args as { siteId: string; funnelId: string | number };
-        const data = await client.delete(`/sites/${siteId}/funnels/${funnelId}`);
+        const data = await client.delete(apiPath`/sites/${siteId}/funnels/${funnelId}`);
         const wrapped = (data && typeof data === "object" && !Array.isArray(data))
           ? (data as Record<string, unknown>)
           : { success: true };

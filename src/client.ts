@@ -3,7 +3,7 @@
  */
 
 import { AuthConfig, getAuthHeaders } from "./auth.js";
-import { REQUEST_TIMEOUT_MS } from "./constants.js";
+import { MAX_PAGE_SIZE, MAX_SCANNED_SESSIONS, REQUEST_TIMEOUT_MS } from "./constants.js";
 
 export interface FilterParam {
   parameter: string;
@@ -13,6 +13,24 @@ export interface FilterParam {
 
 export interface QueryParams {
   [key: string]: string | number | boolean | undefined;
+}
+
+/**
+ * Template tag for API paths. Encodes every value and rejects those that would
+ * address another resource: with funnelId "..", DELETE /sites/5/funnels/.. is
+ * DELETE /sites/5, because fetch resolves dot segments.
+ */
+export function apiPath(strings: TemplateStringsArray, ...values: (string | number)[]): string {
+  return String.raw(
+    { raw: strings },
+    ...values.map((value) => {
+      const segment = String(value).trim();
+      if (segment === "" || segment === "." || segment === "..") {
+        throw new Error(`"${value}" is not a valid ID.`);
+      }
+      return encodeURIComponent(segment);
+    })
+  );
 }
 
 export class RybbitClient {
@@ -55,7 +73,20 @@ export class RybbitClient {
     return qs ? `${base}?${qs}` : base;
   }
 
-  private async request<T>(
+  private async request<T>(method: string, url: string, body?: unknown): Promise<T> {
+    try {
+      return await this.send<T>(method, url, body);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "TimeoutError") {
+        throw new Error(
+          `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s. Try narrowing the date range or adding filters.`
+        );
+      }
+      throw err;
+    }
+  }
+
+  private async send<T>(
     method: string,
     url: string,
     body?: unknown,
@@ -70,32 +101,18 @@ export class RybbitClient {
       delete headers["Content-Type"];
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    // The signal also covers reading the body, so it has to outlive fetch().
+    const res = await fetch(url, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
 
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method,
-        headers,
-        body: body ? JSON.stringify(body) : undefined,
-        signal: controller.signal,
-      });
-    } catch (err) {
-      clearTimeout(timeout);
-      if (err instanceof DOMException && err.name === "AbortError") {
-        throw new Error(
-          `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s. Try narrowing the date range or adding filters.`
-        );
-      }
-      throw err;
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (res.status === 401 && !isRetry && this.config.email) {
+    // Only a session cookie can expire; an API key would be refused again.
+    if (res.status === 401 && !isRetry && !this.config.apiKey && this.config.email) {
       this.sessionCookie = null;
-      return this.request<T>(method, url, body, true);
+      return this.send<T>(method, url, body, true);
     }
 
     if (!res.ok) {
@@ -205,6 +222,32 @@ export function unwrapRows(raw: unknown): {
   return {
     rows: Array.isArray(value) ? (value as Record<string, unknown>[]) : [],
     totalCount,
+  };
+}
+
+/**
+ * Reads the newest sessions page by page, up to MAX_SCANNED_SESSIONS. `note` is
+ * set when the range may hold more than was read.
+ */
+export async function scanSessions(
+  client: RybbitClient,
+  siteId: string,
+  params: QueryParams
+): Promise<{ rows: Record<string, unknown>[]; pages: number; note?: string }> {
+  const rows: Record<string, unknown>[] = [];
+  let pages = 0;
+  while (rows.length < MAX_SCANNED_SESSIONS) {
+    pages++;
+    const batch = unwrapRows(
+      await client.get(apiPath`/sites/${siteId}/sessions`, { ...params, page: pages, limit: MAX_PAGE_SIZE })
+    ).rows;
+    rows.push(...batch);
+    if (batch.length < MAX_PAGE_SIZE) return { rows, pages };
+  }
+  return {
+    rows,
+    pages,
+    note: `Only the newest ${rows.length} sessions of the range were read. Narrow the date range or add filters to cover all of them.`,
   };
 }
 

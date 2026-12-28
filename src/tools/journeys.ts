@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RybbitClient, unwrapRows } from "../client.js";
+import { RybbitClient, unwrapRows, apiPath } from "../client.js";
 import { jsonResult, output } from "../response.js";
 import { filterSchema, siteIdSchema } from "../schemas.js";
 
@@ -105,7 +105,7 @@ export function registerJourneysTools(
         if (journeyLimit !== undefined) params.limit = journeyLimit;
 
         const data = await client.get<{ totalSessions?: number }>(
-          `/sites/${siteId}/journeys`,
+          apiPath`/sites/${siteId}/journeys`,
           params
         );
         return jsonResult({ data: unwrapRows(data).rows, totalSessions: data?.totalSessions });
