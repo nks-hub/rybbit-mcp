@@ -21,7 +21,7 @@
     "dev": "tsc --watch",
     "test": "npm run build && node --test test/*.test.mjs",
     "start": "node build/index.js",
-    "start:http": "cross-env MCP_TRANSPORT=http node build/index.js"
+    "start:http": "node -e \"process.env.MCP_TRANSPORT='http'; import('./build/index.js')\""
   },
   "keywords": [
     "mcp",
