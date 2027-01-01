@@ -4,7 +4,7 @@
 [![npm version](https://img.shields.io/npm/v/@nks-hub/rybbit-mcp.svg)](https://www.npmjs.com/package/@nks-hub/rybbit-mcp)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-3178c6.svg)](https://www.typescriptlang.org/)
-[![MCP SDK](https://img.shields.io/badge/MCP_SDK-1.27+-8b5cf6.svg)](https://modelcontextprotocol.io/)
+[![MCP SDK](https://img.shields.io/badge/MCP_SDK-1.32+-8b5cf6.svg)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nks-hub-rybbit-mcp-2ac7a7b4/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nks-hub-rybbit-mcp-2ac7a7b4)
 
@@ -47,12 +47,12 @@ Configure your MCP client to run the package via `npx`:
 }
 ```
 
-Add this to your `~/.claude/settings.json` or project `.claude/settings.json`.
+For Claude Code, add this to `.mcp.json` in the root of your project. Claude Code does not read MCP servers from `settings.json`.
 
-**CLI shorthand:**
+**CLI shorthand**, for all your projects:
 
 ```bash
-claude mcp add rybbit -e RYBBIT_URL=https://your-instance.com -e RYBBIT_API_KEY=your-key -- npx -y @nks-hub/rybbit-mcp
+claude mcp add --scope user rybbit -e RYBBIT_URL=https://your-instance.com -e RYBBIT_API_KEY=your-key -- npx -y @nks-hub/rybbit-mcp
 ```
 
 ### From source
@@ -225,7 +225,7 @@ Stdio needs no change.
 
 ## Common parameters
 
-All analytics tools support these optional parameters:
+All analytics tools take these parameters. Only `siteId` is required:
 
 | Parameter | Type | Description |
 |-----------|------|-------------|

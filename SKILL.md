@@ -12,7 +12,7 @@ description: "MCP server for Rybbit Analytics — privacy-first, open-source web
 This MCP server exposes **43 tools** that let Claude query any Rybbit Analytics instance directly — no dashboard needed. Claude can retrieve traffic overviews, drill into sessions and users, analyze funnels and goals, investigate errors, audit Core Web Vitals performance, track custom events, and manage sites.
 
 **Package**: `@nks-hub/rybbit-mcp`
-**Stack**: TypeScript, `@modelcontextprotocol/sdk` v1.27+, Zod, Node.js 18+
+**Stack**: TypeScript, `@modelcontextprotocol/sdk` v1.32+, Zod, Node.js 18+
 **Transport**: StdioServerTransport (local, for Claude Code)
 
 ## 2. Configuration
@@ -28,7 +28,7 @@ This MCP server exposes **43 tools** that let Claude query any Rybbit Analytics 
 
 ### Claude Code MCP Config
 
-Add to `~/.claude/settings.json` or project `.claude/settings.json`:
+Add to `.mcp.json` in the project root, or use `claude mcp add --scope user` for all projects:
 
 ```json
 {
